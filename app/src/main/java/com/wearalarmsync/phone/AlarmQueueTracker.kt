@@ -16,45 +16,45 @@ object AlarmQueueTracker {
     private const val KEY_SLOTS = "slots_csv"
     private const val MAX = 3
 
-    fun observePrimary(context: Context, primaryMs: Long): LongArray {
+    fun clear(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_LAST_PRIMARY)
+            .remove(KEY_SLOTS)
+            .apply()
+    }
+
+    fun observePrimary(context: Context, primaryMs: Long, systemNextMs: Long): LongArray {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val lastPrimary = prefs.getLong(KEY_LAST_PRIMARY, WearSync.NO_ALARM)
-
-        fun isAllowed(t: Long): Boolean =
-            t != WearSync.NO_ALARM && t > now && !AlarmToday.isExactMidnightLocal(t)
-
-        val slots = prefs.getString(KEY_SLOTS, null)
+        val cached = prefs.getString(KEY_SLOTS, null)
             ?.split(',')
             ?.mapNotNull { it.trim().toLongOrNull() }
-            ?.filter { isAllowed(it) }
-            ?.toMutableSet()
-            ?: mutableSetOf()
-
-        when {
-            isAllowed(primaryMs) -> {
-                if (lastPrimary != WearSync.NO_ALARM &&
-                    lastPrimary != primaryMs &&
-                    lastPrimary > now &&
-                    isAllowed(lastPrimary)
-                ) {
-                    slots.add(lastPrimary)
-                }
-                prefs.edit().putLong(KEY_LAST_PRIMARY, primaryMs).apply()
-            }
-            primaryMs == WearSync.NO_ALARM || primaryMs <= now -> {
-                prefs.edit().putLong(KEY_LAST_PRIMARY, WearSync.NO_ALARM).apply()
-            }
-        }
-
-        if (isAllowed(primaryMs)) {
-            slots.add(primaryMs)
-        }
-
-        val sorted = slots.sorted().take(MAX).toLongArray()
-        prefs.edit().putString(KEY_SLOTS, sorted.joinToString(",")).apply()
+            .orEmpty()
+        val sorted = updatedSlots(cached, primaryMs, now, systemNextMs)
+        prefs.edit()
+            .remove(KEY_LAST_PRIMARY)
+            .putString(KEY_SLOTS, sorted.joinToString(","))
+            .apply()
         Log.d(TAG, "observePrimary primary=$primaryMs -> queue=${sorted.contentToString()}")
         return sorted
+    }
+
+    internal fun updatedSlots(
+        cached: List<Long>,
+        primaryMs: Long,
+        now: Long,
+        systemNextMs: Long = primaryMs,
+    ): LongArray {
+        if (systemNextMs == WearSync.NO_ALARM || systemNextMs <= now) return longArrayOf()
+
+        // The system's next alarm supersedes earlier cached times. Wear protects imminent rings.
+        return (cached.filter { it > systemNextMs } + primaryMs)
+            .filter { it > now && !AlarmToday.isExactMidnightLocal(it) }
+            .distinct()
+            .sorted()
+            .take(MAX)
+            .toLongArray()
     }
 }

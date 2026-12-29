@@ -45,7 +45,12 @@ object AlarmSync {
         }
 
         val triggerMs = NextAlarmResolver.triggerForWatchSync(rawTrigger, now)
-        val queueMs = AlarmQueueTracker.observePrimary(app, triggerMs)
+        val queueMs = if (allowed.isEmpty()) {
+            AlarmQueueTracker.clear(app)
+            longArrayOf()
+        } else {
+            AlarmQueueTracker.observePrimary(app, triggerMs, rawFromSystem)
+        }
 
         val putReq = PutDataMapRequest.create(WearSync.PATH_NEXT_ALARM).run {
             dataMap.putLong(WearSync.KEY_TRIGGER_MS, triggerMs)

@@ -13,24 +13,27 @@ object AlarmSyncPrefs {
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    // Discovery must only read saved choices, since computing defaults calls discovery.
+    internal fun storedAllowedPackages(context: Context): Set<String>? =
+        parsePackages(prefs(context).getString(KEY_ALLOWED_PACKAGES, null))
+
     fun allowedPackages(context: Context): Set<String> {
+        storedAllowedPackages(context)?.let { return it }
         val p = prefs(context)
-        val stored = p.getString(KEY_ALLOWED_PACKAGES, null)
-        if (!stored.isNullOrBlank()) {
-            return stored.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        }
         if (p.contains(KEY_CLOCK_ONLY_LEGACY)) {
             val migrated = if (p.getBoolean(KEY_CLOCK_ONLY_LEGACY, true)) {
                 AlarmSourceApps.defaultAllowedPackages(context)
             } else {
                 AlarmSourceApps.discover(context).map { it.packageName }.toSet()
             }
+            if (migrated.isEmpty()) return migrated
             writeAllowedPackages(context, migrated)
             p.edit().remove(KEY_CLOCK_ONLY_LEGACY).apply()
             return migrated
         }
         val defaults = AlarmSourceApps.defaultAllowedPackages(context)
-        writeAllowedPackages(context, defaults)
+        // Retry discovery later if no sources are visible yet.
+        if (defaults.isNotEmpty()) writeAllowedPackages(context, defaults)
         return defaults
     }
 
@@ -65,12 +68,13 @@ object AlarmSyncPrefs {
     }
 
     private fun readCsvSet(context: Context, key: String): Set<String> =
-        prefs(context).getString(key, null)
-            ?.split(',')
+        parsePackages(prefs(context).getString(key, null)).orEmpty()
+
+    internal fun parsePackages(csv: String?): Set<String>? =
+        csv?.split(',')
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
             ?.toSet()
-            ?: emptySet()
 
     private fun writeCsvSet(context: Context, key: String, values: Set<String>) {
         prefs(context).edit()
