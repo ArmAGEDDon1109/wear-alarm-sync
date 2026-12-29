@@ -49,7 +49,7 @@ object AlarmSync {
             AlarmQueueTracker.clear(app)
             longArrayOf()
         } else {
-            AlarmQueueTracker.observePrimary(app, triggerMs)
+            AlarmQueueTracker.observePrimary(app, triggerMs, rawFromSystem)
         }
 
         val putReq = PutDataMapRequest.create(WearSync.PATH_NEXT_ALARM).run {
