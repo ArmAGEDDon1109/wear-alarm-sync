@@ -71,7 +71,7 @@ object AlarmSourceApps {
             }
         }
         // Выбранные ранее, но ещё не в списке (например после обновления логики)
-        for (pkg in AlarmSyncPrefs.allowedPackages(app)) {
+        for (pkg in AlarmSyncPrefs.storedAllowedPackages(app).orEmpty()) {
             if (pkg !in seen && isInstalled(pm, pkg)) {
                 put(AlarmSourceApp(pkg, resolveLabel(pm, pkg), AlarmSourceKind.OBSERVED))
             }
@@ -83,8 +83,10 @@ object AlarmSourceApps {
         )
     }
 
-    fun defaultAllowedPackages(context: Context): Set<String> {
-        val apps = discover(context)
+    fun defaultAllowedPackages(context: Context): Set<String> =
+        defaultAllowedPackages(discover(context))
+
+    internal fun defaultAllowedPackages(apps: List<AlarmSourceApp>): Set<String> {
         val discovered = apps.map { it.packageName }.toSet()
         val preferred = PREFERRED_CLOCK_PACKAGES.filter { it in discovered }.toSet()
         if (preferred.isNotEmpty()) return preferred
