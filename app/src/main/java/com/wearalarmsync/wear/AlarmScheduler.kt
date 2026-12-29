@@ -30,7 +30,7 @@ object AlarmScheduler {
      * цикла своего компонента, поэтому нужен долгоживущий scope, а не привязанный к Activity/Service.
      * [SupervisorJob] — сбой одного отложенного ретрая не должен ронять последующие.
      */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private const val PREFS = "alarm_scheduler_state"
     private const val KEY_LAST_RING_MS = "last_scheduled_ring_ms"

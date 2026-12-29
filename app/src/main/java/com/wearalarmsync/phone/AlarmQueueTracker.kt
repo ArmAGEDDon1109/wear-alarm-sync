@@ -16,6 +16,14 @@ object AlarmQueueTracker {
     private const val KEY_SLOTS = "slots_csv"
     private const val MAX = 3
 
+    fun clear(context: Context) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_LAST_PRIMARY)
+            .remove(KEY_SLOTS)
+            .apply()
+    }
+
     fun observePrimary(context: Context, primaryMs: Long): LongArray {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
